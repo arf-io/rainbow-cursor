@@ -7,8 +7,8 @@ turns once a minute, wrapped in a conic OKLCH rainbow outline spinning at 6 rpm.
     cp -r build/theme_oklch-halo ~/.local/share/icons/oklch-halo
     hyprctl setcursor oklch-halo 128
 
-`--variant arrow|cat|dog|all` picks the shape set (default `arrow`, the original theme), see
-[Variants](#variants-arrow-cat-paw-dog-paw).
+`--variant arrow|cat|dog|all` picks the shape set (default `arrow`, the original theme) and `--reticle` adds a crosshair to the
+paws, see [Variants](#variants-arrow-cat-paw-dog-paw-and-crosshair-versions).
 
 `FRAMES=720 ./generate.py build` gives smoother spin for more compositor memory.
 
@@ -36,12 +36,13 @@ Differences from the hyprcursor build:
 - Hotspots equal the hyprcursor ones (fraction of the shape box times the nominal size, rounded).
 - mutter honours any `cursor-size` (the schema has no range); sizes above 128 scale the 128 px images up.
 
-## Variants: arrow, cat paw, dog paw
+## Variants: arrow, cat paw, dog paw, and crosshair versions
 
 A variant is a name plus its shapes (`VARIANTS` in `generate.py`); the animation, colours, sizes, frame
 counts and alias lists are shared, so every variant has the same three roles (`default`, `pointer`, `text`).
 
-    ./generate.py build --variant cat --format both        # or dog, arrow (default), all
+    ./generate.py build --variant cat --format both                # or dog, arrow (default), all
+    ./generate.py build --variant cat --reticle --format both      # the same paw with a crosshair on the hotspot
     cp -r build/xcursor-cat/cursors build/xcursor-cat/index.theme ~/.local/share/icons/oklch-halo-cat/
     cp -r build/theme_oklch-halo-cat/{manifest.hl,hyprcursors} ~/.local/share/icons/oklch-halo-cat/
     gsettings set org.gnome.desktop.interface cursor-theme oklch-halo-cat
@@ -51,29 +52,55 @@ counts and alias lists are shared, so every variant has the same three roles (`d
 | `arrow` | `oklch-halo` | `build/theme_oklch-halo`, `build/xcursor` | arrow, hand, I-beam (unchanged, byte for byte) |
 | `cat` | `oklch-halo-cat` | `build/theme_oklch-halo-cat`, `build/xcursor-cat` | cat paw |
 | `dog` | `oklch-halo-dog` | `build/theme_oklch-halo-dog`, `build/xcursor-dog` | dog paw |
+| `cat` + `--reticle` | `oklch-halo-cat-reticle` | `build/theme_oklch-halo-cat-reticle`, `build/xcursor-cat-reticle` | cat paw + crosshair |
+| `dog` + `--reticle` | `oklch-halo-dog-reticle` | `build/theme_oklch-halo-dog-reticle`, `build/xcursor-dog-reticle` | dog paw + crosshair |
+
+`--variant all` builds arrow, cat and dog; `--variant all --reticle` builds the two crosshair themes. All five install side by side.
 
 ![oklch-halo-cat: default, pointer, text on dark and light](docs/cat.gif)
 
-**Cat paw.** Round outline: a pad with three lobes along its bottom edge and four round toe beans in a tight arc
-just above it, no claws. The whole paw is tilted 28 degrees counter-clockwise so it points up-left like an arrow, and
-the hotspot is the tip of the leading (second) toe, which stands clear of everything else.
-`pointer` is the same paw with the leading toe stretched out into a pointing finger, hotspot at its tip.
+**Where it clicks.** A paw has no obvious point, so both paws are drawn as arrows: the paw is tilted until its leading
+toe (the second from the left) points up-left at 45 degrees, that toe is longer and egg shaped, narrowing to a tip, and
+the other toes and the pad fall away behind it, each one clearly lower and further right than the tip. The hotspot is the
+extreme top-left point of the *visible* outline: the outer edge of the 12 unit rainbow stroke, 6 units outside the path
+at the tip. Nothing else in the drawing reaches as far up or as far left. At 128 px the top-most and left-most
+opaque pixels are within 0 to 1.3 px of the hotspot (`tools/hotspot_check.py`; a rounded tip cannot be exactly the
+top-most and the left-most point at once, this is the nearest it gets).
+
+**Cat paw.** Round outline: a pad with three lobes along its bottom edge and four round toe beans, no claws. The
+leading toe is a long drop, the others are round and further back. `pointer` stretches the leading toe into a
+pointing finger (tip still the hotspot) and tucks the other toes in.
 
 ![oklch-halo-dog: default, pointer, text on dark and light](docs/dog.gif)
 
-**Dog paw.** Longer and more oval: a rounded triangular pad, oval toes spread on a wider arc with clear space above
-the pad, and a short claw mark ahead of each toe. Same tilt; the hotspot is the claw tip of the leading toe.
-`pointer` stretches that toe (and its claw) out.
+**Dog paw.** The same lobed pad, but larger and longer, with oval toes spread on a wider arc and a small claw mark
+ahead of each toe except the leading one (its pointed tip is its claw). The claws are 13 units wide and 15 long, set
+14 units off the toe, so they are a hint rather than spikes. Below 64 px they are dropped (at 48 px they turn into
+dots that read as dirt on the screen; at 64 px and up they are still drops). `pointer` has no claws.
 
-`text` is the plain I-beam in both, so selecting text stays precise. Every part is at least as wide as the 12 unit
-outline and gaps between parts are 16 units or more (`design_paws.py` prints the smallest gap), so at 24 px the fill and the toes still separate.
+**Crosshair (`--reticle`).** A small translucent cross centred on the hotspot: four arms with a gap in the middle, so
+the exact hotspot pixel stays open, each with a thin dark halo (readable on light and dark). The colour of each arm is
+an OKLCH hue gradient that runs outwards along the arm while the base hue turns once per ring period (10 s, so the
+60 s hyprcursor loop closes too), and the four arms are 90 degrees apart in phase so the colour also chases around the
+cross. The paw is the same reshaped art, shrunk (to roughly 80 to 110 percent) and moved down-right until its tip is
+13 units (6 px at 128) diagonally clear of the crosshair centre; since nothing in the paw is above or left of that
+tip, no part of the paw touches the row or column of the arms. At 48 px and up the cross is drawn in full; at 32 to 47
+px it has the same four short arms but thicker; below 32 px there is no cross (it turned to speckles) and the tip sits
+about one pixel from the hotspot. The `pointer` shape has the cross too, `text` does not.
 
-The shapes are drawn by `tools/design_paws.py`, which writes `paws.py` (`python3 tools/design_paws.py > paws.py`).
+![oklch-halo-cat-reticle](docs/cat-reticle.gif) ![oklch-halo-dog-reticle](docs/dog-reticle.gif)
+
+`text` is the plain I-beam in all of them, so selecting text stays precise. Every part is at least as wide as the 12 unit
+outline and gaps between parts are 12 units or more (`design_paws.py` prints the smallest gap), so at 24 px the fill and the toes still separate.
+
+The shapes are drawn by `tools/design_paws.py`, which writes `paws.py` (`python3 tools/design_paws.py > paws.py`); it is data
+driven (`ANIMALS`, `RETICLE`) and prints, for every shape, how far the other parts stay behind the tip.
 Other tools, run from the repo (Pillow lives in a git-ignored venv: `uv venv build/.venv && uv pip install --python build/.venv/bin/python pillow`):
 
 - `tools/contact_sheet.py VARIANT out.png [--sizes 24,32,..] [--scale 2]`: every shape at 24 to 128 px on dark and light, hotspot marked.
+- `tools/hotspot_check.py [VARIANT ...] [--large OUTDIR]`: top-most and left-most opaque pixels of each shape at 128 px against the hotspot, crosshair clearance, and 512 px renders with the hotspot's row and column marked.
 - `tools/verify_xcursor.py VARIANT`: parses the built Xcursor files back and checks sizes, frame counts, delays and hotspots.
-- `tools/headless_shots.sh VARIANT SIZE OUTDIR`: loads the theme in an isolated headless GNOME Shell (own D-Bus, XDG dirs and dconf, so it never touches your session) and screenshots each shape under the cursor.
+- `tools/headless_shots.sh VARIANT SIZE OUTDIR`: loads the theme in an isolated headless GNOME Shell (own D-Bus, XDG dirs and dconf, so it never touches your session) and screenshots each shape under the cursor, with a 4 px dot at the spot where the pointer is.
 - `tools/make_previews.py`: regenerates `docs/*.gif`.
 
 ## macOS

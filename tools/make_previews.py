@@ -18,8 +18,8 @@ def preview(variant):
         img = Image.new("RGB", (PAD + len(shapes) * (SIZE + PAD), 2 * (SIZE + PAD) + PAD - PAD), BG[0])
         d = ImageDraw.Draw(img); d.rectangle([0, SIZE + PAD, img.width, img.height], fill=BG[1])
         for row, bg in enumerate(BG):
-            for col, (name, (path, hx, hy, centre, _)) in enumerate(shapes.items()):
-                svg = generate.frame_svg(path, centre, i * generate.XLOOP_MS / FRAMES, generate.XFILL_PERIOD)
+            for col, name in enumerate(shapes):
+                svg = generate.shape_svg(variant, name, i * generate.XLOOP_MS / FRAMES, generate.XFILL_PERIOD, SIZE)
                 cell = Image.new("RGBA", (SIZE, SIZE), bg + (255,)); cell.alpha_composite(contact_sheet.render(svg, SIZE))
                 img.paste(cell.convert("RGB"), (PAD + col * (SIZE + PAD), PAD // 2 + row * (SIZE + PAD)))
         frames.append(img.quantize(colors=48, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE))
@@ -29,5 +29,5 @@ def preview(variant):
     print(out, os.path.getsize(out) // 1024, "KiB")
 
 if __name__ == "__main__":
-    for v in sys.argv[1:] or ["cat", "dog"]:
+    for v in sys.argv[1:] or ["cat", "dog", "cat-reticle", "dog-reticle"]:
         preview(v)

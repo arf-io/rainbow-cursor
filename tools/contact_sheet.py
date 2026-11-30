@@ -28,10 +28,10 @@ def sheet(variant, phase_s, sizes=SIZES):
     for r, (role, bg) in enumerate(rows):
         y0 = pad // 2 + r * rowh
         d.rectangle([0, y0, W, y0 + rowh - 1], fill=bg)
-        path, hx, hy, centre, _ = shapes[role]
-        svg = generate.frame_svg(path, centre, phase_s * 1000, generate.XFILL_PERIOD)
+        _, hx, hy, _, _ = shapes[role]
         x = pad
         for size in sizes:
+            svg = generate.shape_svg(variant, role, phase_s * 1000, generate.XFILL_PERIOD, size)
             cell = Image.new("RGBA", (size, size), bg + (255,))
             cell.alpha_composite(render(svg, size))
             img.paste(cell.convert("RGB"), (x, y0 + (rowh - size) // 2))

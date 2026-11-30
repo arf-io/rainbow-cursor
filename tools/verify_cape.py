@@ -66,7 +66,7 @@ def main():
                 path, hx, hy, centre, _ = shapes[role]
                 worst = 0
                 for i, fr in enumerate(frames):
-                    svg = generate.frame_svg(path, centre, i * generate.XLOOP_MS / n, generate.XFILL_PERIOD)
+                    svg = generate.shape_svg(a.variant, role, i * generate.XLOOP_MS / n, generate.XFILL_PERIOD, fh)
                     ref = Image.open(io.BytesIO(subprocess.run(["rsvg-convert", "-w", str(fh), "-h", str(fh)],
                           input=svg.encode(), capture_output=True, check=True).stdout)).convert("RGBA")
                     worst = max(worst, max(abs(p - q) for p, q in zip(fr.tobytes(), ref.tobytes())))

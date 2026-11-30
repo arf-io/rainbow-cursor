@@ -1,6 +1,6 @@
 #!/bin/bash
 # Load an XCursor theme variant in a throwaway headless GNOME Shell and screenshot the cursor.
-#   tools/headless_shots.sh VARIANT SIZE OUTDIR     (VARIANT: arrow|cat|dog; needs build/xcursor[-VARIANT])
+#   tools/headless_shots.sh VARIANT SIZE OUTDIR     (VARIANT: arrow, cat, dog, cat-reticle, dog-reticle; needs build/xcursor[-VARIANT])
 # Needs python3-gobject with GTK4 (tools/cursor_probe.py). Writes OUTDIR/<variant>-<size>-<shape>-<n>.png (full monitor, cursor included). Everything is isolated:
 # own D-Bus session, own XDG dirs (so own dconf), automount off, short runtime dir for the Wayland socket.
 # The real session and its settings are never touched. The cursor shapes are exercised by a GTK4 client with three cursor-name bands.
