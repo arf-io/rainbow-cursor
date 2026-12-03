@@ -1,3 +1,5 @@
+<img src="assets/logo.svg" alt="" width="88" height="88">
+
 # oklch-halo
 
 Animated [hyprcursor](https://github.com/hyprwm/hyprcursor) theme: a translucent fill (alpha 0.5) whose OKLCH hue
