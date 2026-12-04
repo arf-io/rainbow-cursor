@@ -5,7 +5,8 @@ Fill: translucent (alpha 0.5) OKLCH hue that walks the wheel once a minute.
 Outline: a conic OKLCH rainbow that spins at 6 rpm (one turn every 10 s).
 One 60 s loop = FRAMES frames; both motions line up seamlessly at the seam.
 """
-import math, os, shutil, subprocess, sys
+import argparse, math, os, shutil, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 
 FRAMES = int(os.environ.get("FRAMES", 360))   # 6 fps over 60 s
 LOOP_MS = 60_000
@@ -52,8 +53,22 @@ SHAPES = {
              0.5, 0.5, (128, 128), ["xterm", "ibeam", "vertical-text"]),
 }
 
-def frame_svg(path, centre, t):
-    fill_h = 360 * t / FILL_PERIOD
+# XCursor target. Xcursor files are uncompressed and each client loads the whole
+# nominal size, so the 60 s / 360 frame hyprcursor loop (23 MB at 128 px) is replaced
+# by a 10 s loop = one ring turn. The fill hue then also turns once per loop (10 s
+# instead of 60 s). 60 frames per ring turn is the same 6 degrees/frame as the
+# hyprcursor build; the small sizes use 30 (12 degrees/frame).
+XLOOP_MS = 10_000
+XFILL_PERIOD = 10_000
+XSIZES = {128: 60, 96: 30, 64: 30, 48: 30, 32: 30, 24: 30}   # nominal size: frames
+# Extra names (all in Adwaita's cursors/) that hyprcursor does not override.
+XEXTRA = {"default": ["all-resize", "bd_double_arrow", "fd_double_arrow", "cross_reverse",
+                      "diamond_cross", "dnd-ask", "question_arrow", "left_ptr_help", "dnd-none"],
+          "pointer": [], "text": []}
+# Names listed under two shapes: the later shape wins.
+
+def frame_svg(path, centre, t, fill_period=FILL_PERIOD):
+    fill_h = 360 * t / fill_period
     spin = 360 * t / RING_PERIOD
     cx, cy = centre
     R = 400
@@ -73,6 +88,40 @@ def frame_svg(path, centre, t):
 <g mask="url(#ring)"><g transform="rotate({spin:.2f} {cx} {cy})">{"".join(wedges)}</g></g>
 </svg>
 '''
+
+def build_xcursor(out):
+    """Write <out>/xcursor/{cursors/,index.theme} (needs rsvg-convert and xcursorgen)."""
+    root = os.path.join(out, "xcursor")
+    shutil.rmtree(root, ignore_errors=True)
+    cdir, tmp = os.path.join(root, "cursors"), os.path.join(root, ".png")
+    os.makedirs(cdir); os.makedirs(tmp)
+    jobs = []
+    for name, (path, hx, hy, centre, _) in SHAPES.items():
+        cfg = []
+        for size, frames in XSIZES.items():
+            delay = round(XLOOP_MS / frames)
+            for i in range(frames):
+                base = os.path.join(tmp, f"{name}-{size}-{i:03d}")
+                with open(base + ".svg", "w") as f:
+                    f.write(frame_svg(path, centre, i * XLOOP_MS / frames, XFILL_PERIOD))
+                jobs.append(["rsvg-convert", "-w", str(size), "-h", str(size), "-o", base + ".png", base + ".svg"])
+                cfg.append(f"{size} {round(hx * size)} {round(hy * size)} {base}.png {delay}")
+        with open(os.path.join(tmp, name + ".cfg"), "w") as f:
+            f.write("\n".join(cfg) + "\n")
+    with ThreadPoolExecutor() as ex:
+        for _ in ex.map(lambda c: subprocess.run(c, check=True), jobs): pass
+    for name in SHAPES:
+        subprocess.run(["xcursorgen", os.path.join(tmp, name + ".cfg"), os.path.join(cdir, name)], check=True)
+    for name, (_, _, _, _, overrides) in SHAPES.items():
+        for alias in overrides + XEXTRA[name]:
+            if alias in SHAPES: continue
+            link = os.path.join(cdir, alias)
+            if os.path.islink(link): os.remove(link)   # later shape wins
+            os.symlink(name, link)
+    shutil.rmtree(tmp)
+    with open(os.path.join(root, "index.theme"), "w") as f:
+        f.write(f"[Icon Theme]\nName={NAME}\nComment=Translucent OKLCH fill, spinning rainbow halo\nInherits=Adwaita\n")
+    print("xcursor theme written under", root)
 
 def main(out):
     work = os.path.join(out, "src")
@@ -98,4 +147,11 @@ def main(out):
     print("theme written under", out)
 
 if __name__ == "__main__":
-    main(os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "build"))
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("out", nargs="?", default="build", help="output directory (default: build)")
+    ap.add_argument("--format", choices=["hypr", "xcursor", "both"], default="hypr",
+                    help="hyprcursor (default), XCursor for GNOME/X11, or both")
+    a = ap.parse_args()
+    out = os.path.abspath(a.out)
+    if a.format in ("hypr", "both"): main(out)
+    if a.format in ("xcursor", "both"): build_xcursor(out)
